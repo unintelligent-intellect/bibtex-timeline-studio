@@ -1,0 +1,2626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BibTeX Timeline Studio</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f7f1e7;
+      --panel: rgba(255, 251, 245, 0.92);
+      --ink: #1d2433;
+      --muted: #5b6474;
+      --line: rgba(29, 36, 51, 0.14);
+      --accent: #0f766e;
+      --accent-soft: rgba(15, 118, 110, 0.12);
+      --danger: #b91c1c;
+      --shadow: 0 18px 40px rgba(52, 58, 70, 0.12);
+      --ui-font: "Avenir Next", "Hiragino Sans", "Yu Gothic", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(230, 194, 132, 0.2), transparent 36%),
+        radial-gradient(circle at bottom right, rgba(15, 118, 110, 0.12), transparent 30%),
+        linear-gradient(180deg, #fdf9f2 0%, #f3ece1 100%);
+      font-family: var(--ui-font);
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid rgba(29, 36, 51, 0.12);
+      border-radius: 999px;
+      background: #fffdf9;
+      color: var(--ink);
+      cursor: pointer;
+      padding: 0.55rem 0.95rem;
+      transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(29, 36, 51, 0.1);
+      border-color: rgba(15, 118, 110, 0.34);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: minmax(360px, 430px) minmax(680px, 1fr);
+      gap: 1rem;
+      padding: 1rem;
+      min-height: 100vh;
+      transition: grid-template-columns 180ms ease;
+    }
+
+    .sidebar,
+    .workspace {
+      border: 1px solid rgba(29, 36, 51, 0.09);
+      border-radius: 24px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      padding: 0.9rem;
+      gap: 0.85rem;
+      overflow: auto;
+      min-width: 0;
+    }
+
+    .sidebar-header {
+      display: flex;
+      justify-content: flex-end;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      padding-bottom: 0.15rem;
+      background: linear-gradient(180deg, rgba(255, 251, 245, 0.96), rgba(255, 251, 245, 0.76));
+      backdrop-filter: blur(18px);
+    }
+
+    .sidebar-toggle {
+      min-width: 7.8rem;
+    }
+
+    .sidebar-content {
+      display: flex;
+      flex-direction: column;
+      gap: 0.95rem;
+      min-width: 0;
+    }
+
+    .app-shell.sidebar-collapsed {
+      grid-template-columns: 82px minmax(680px, 1fr);
+    }
+
+    .app-shell.sidebar-collapsed .sidebar {
+      align-items: stretch;
+      overflow: hidden;
+    }
+
+    .app-shell.sidebar-collapsed .sidebar-header {
+      justify-content: center;
+      background: transparent;
+      padding-bottom: 0;
+    }
+
+    .app-shell.sidebar-collapsed .sidebar-toggle {
+      min-width: auto;
+      width: 100%;
+      min-height: 15rem;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      border-radius: 18px;
+      padding: 1rem 0.55rem;
+    }
+
+    .app-shell.sidebar-collapsed .sidebar-content {
+      display: none;
+    }
+
+    .brand {
+      padding: 0.45rem 0.2rem 0.4rem;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.45rem, 2.6vw, 2rem);
+      letter-spacing: 0.02em;
+    }
+
+    .brand p {
+      margin: 0.4rem 0 0;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 0.96rem;
+    }
+
+    .panel {
+      border: 1px solid rgba(29, 36, 51, 0.08);
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.62);
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .panel-title h2 {
+      margin: 0;
+      font-size: 1rem;
+      letter-spacing: 0.02em;
+    }
+
+    .tiny-note,
+    .status {
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: 0.86rem;
+    }
+
+    .status strong {
+      color: var(--ink);
+    }
+
+    .status.error {
+      color: var(--danger);
+    }
+
+    .button-row,
+    .inline-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+    }
+
+    .file-button {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(29, 36, 51, 0.12);
+      border-radius: 999px;
+      background: #fffdf9;
+      padding: 0.55rem 0.95rem;
+      cursor: pointer;
+    }
+
+    .file-button input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      min-width: 0;
+    }
+
+    .field label,
+    .field span {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .field input[type="text"],
+    .field input[type="number"],
+    .field select,
+    .field textarea {
+      width: 100%;
+      border: 1px solid rgba(29, 36, 51, 0.12);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.86);
+      color: var(--ink);
+      padding: 0.6rem 0.72rem;
+      min-width: 0;
+    }
+
+    .field input[type="color"] {
+      width: 100%;
+      min-height: 2.55rem;
+      border: 1px solid rgba(29, 36, 51, 0.12);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.86);
+      padding: 0.25rem;
+    }
+
+    .field textarea {
+      min-height: 13rem;
+      resize: vertical;
+      font-family: "SFMono-Regular", "Menlo", monospace;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .toggle input {
+      inline-size: 1.05rem;
+      block-size: 1.05rem;
+    }
+
+    details {
+      border-top: 1px solid rgba(29, 36, 51, 0.09);
+      padding-top: 0.6rem;
+    }
+
+    summary {
+      cursor: pointer;
+      color: var(--ink);
+      font-size: 0.9rem;
+      margin-bottom: 0.55rem;
+    }
+
+    .view-list,
+    .series-list,
+    .entry-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      min-width: 0;
+    }
+
+    .view-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      border: 1px solid rgba(29, 36, 51, 0.09);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.72);
+      padding: 0.65rem 0.8rem;
+      cursor: pointer;
+    }
+
+    .view-chip.is-active {
+      border-color: rgba(15, 118, 110, 0.42);
+      background: linear-gradient(135deg, rgba(15, 118, 110, 0.12), rgba(255, 255, 255, 0.88));
+    }
+
+    .view-chip strong {
+      display: block;
+      font-size: 0.95rem;
+    }
+
+    .view-chip span {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .series-row {
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr) auto;
+      gap: 0.6rem;
+      align-items: center;
+      border: 1px solid rgba(29, 36, 51, 0.09);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.72);
+      padding: 0.55rem 0.6rem;
+    }
+
+    .series-actions {
+      display: flex;
+      gap: 0.4rem;
+    }
+
+    .series-actions button,
+    .mini-button {
+      padding: 0.42rem 0.66rem;
+      border-radius: 12px;
+    }
+
+    .entry-filter {
+      width: 100%;
+      border: 1px solid rgba(29, 36, 51, 0.12);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.86);
+      color: var(--ink);
+      padding: 0.65rem 0.78rem;
+    }
+
+    .entry-list {
+      max-height: 36rem;
+      overflow: auto;
+      padding-right: 0.2rem;
+    }
+
+    .entry-row {
+      display: grid;
+      grid-template-columns: auto minmax(120px, 140px) 56px minmax(0, 1fr);
+      gap: 0.65rem;
+      align-items: center;
+      border: 1px solid rgba(29, 36, 51, 0.08);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.72);
+      padding: 0.62rem 0.7rem;
+      min-width: 0;
+    }
+
+    .entry-row input[type="checkbox"] {
+      inline-size: 1.05rem;
+      block-size: 1.05rem;
+    }
+
+    .entry-row select {
+      width: 100%;
+      border: 1px solid rgba(29, 36, 51, 0.12);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--ink);
+      padding: 0.48rem 0.54rem;
+    }
+
+    .entry-row small {
+      color: var(--muted);
+      display: block;
+      margin-top: 0.18rem;
+    }
+
+    .entry-year {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.88rem;
+      text-align: center;
+    }
+
+    .entry-title {
+      font-size: 0.93rem;
+      line-height: 1.35;
+    }
+
+    .entry-meta {
+      min-width: 0;
+    }
+
+    .entry-meta strong {
+      display: block;
+      font-size: 0.87rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 0.14rem;
+    }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 80vh;
+      padding: 1rem;
+      gap: 0.9rem;
+    }
+
+    .workspace-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.8rem;
+      padding: 0.15rem 0.2rem;
+    }
+
+    .workspace-header h2 {
+      margin: 0;
+      font-size: 1.1rem;
+    }
+
+    .summary-box {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .preview-shell {
+      position: relative;
+      flex: 1 1 auto;
+      overflow: auto;
+      border-radius: 26px;
+      border: 1px solid rgba(29, 36, 51, 0.08);
+      background:
+        linear-gradient(45deg, rgba(15, 118, 110, 0.04) 25%, transparent 25%, transparent 75%, rgba(15, 118, 110, 0.04) 75%),
+        linear-gradient(45deg, rgba(15, 118, 110, 0.04) 25%, transparent 25%, transparent 75%, rgba(15, 118, 110, 0.04) 75%);
+      background-position: 0 0, 16px 16px;
+      background-size: 32px 32px;
+      padding: 1rem;
+    }
+
+    .timeline-stage {
+      position: relative;
+      margin: 0 auto;
+      border-radius: 20px;
+      overflow: visible;
+      isolation: isolate;
+    }
+
+    .axis-line {
+      position: absolute;
+      width: 2px;
+      border-radius: 999px;
+      opacity: 0.92;
+    }
+
+    .decade-guide {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: rgba(29, 36, 51, 0.08);
+    }
+
+    .decade-guide strong {
+      position: absolute;
+      left: 0;
+      top: -0.7rem;
+      transform: translateX(-6px);
+      color: rgba(29, 36, 51, 0.58);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0 0.32rem;
+      background: rgba(255, 255, 255, 0.7);
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .axis-caption {
+      position: absolute;
+      top: 0;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font-size: 0.84rem;
+      color: var(--muted);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .entry-connector {
+      position: absolute;
+      height: 1px;
+      transform: translateY(-50%);
+      opacity: 0.6;
+      transform-origin: left center;
+    }
+
+    .timeline-svg {
+      display: block;
+      overflow: visible;
+    }
+
+    .empty-state {
+      padding: 3rem 1.25rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.7;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      border-radius: 999px;
+      padding: 0.24rem 0.56rem;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    @media (max-width: 1180px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+
+      .app-shell.sidebar-collapsed {
+        grid-template-columns: 1fr;
+      }
+
+      .app-shell.sidebar-collapsed .sidebar-toggle {
+        writing-mode: horizontal-tb;
+        min-height: 0;
+      }
+
+      .workspace {
+        min-height: 65vh;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .field-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .entry-row {
+        grid-template-columns: auto minmax(100px, 1fr) 52px;
+      }
+
+      .entry-meta {
+        grid-column: 1 / -1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <script id="sample-bib" type="text/plain">@article{atiyahTopologicalQuantumField1988,
+  title = {Topological Quantum Field Theories},
+  author = {Atiyah, Michael},
+  year = 1988,
+  month = jan,
+  journal = {Publications Math\'ematiques de l'Institut des Hautes \'Etudes Scientifiques},
+  volume = {68},
+  number = {1},
+  pages = {175--186},
+  issn = {1618-1913},
+  doi = {10.1007/BF02698547},
+  url = {https://doi.org/10.1007/BF02698547},
+  langid = {english},
+  keywords = {Closed Manifold,Conformal Field Theory,Elliptic Genus,Modulus Space,Symplectic Manifold}
+}
+
+@article{baezHigherdimensionalAlgebraTopological1995,
+  title = {Higher-Dimensional {{Algebra}} and {{Topological Quantum Field Theory}}},
+  author = {Baez, John C. and Dolan, James},
+  year = 1995,
+  month = nov,
+  journal = {Journal of Mathematical Physics},
+  volume = {36},
+  number = {11},
+  eprint = {q-alg/9503002},
+  pages = {6073--6105},
+  issn = {0022-2488, 1089-7658},
+  doi = {10.1063/1.531236},
+  url = {http://arxiv.org/abs/q-alg/9503002},
+  archiveprefix = {arXiv},
+  keywords = {High Energy Physics - Theory,Mathematics - Category Theory,Mathematics - Quantum Algebra}
+}
+
+@article{belavinInfiniteConformalSymmetry1984,
+  title = {Infinite Conformal Symmetry in Two-Dimensional Quantum Field Theory},
+  author = {Belavin, A. A. and Polyakov, A. M. and Zamolodchikov, A. B.},
+  year = 1984,
+  month = jul,
+  journal = {Nuclear Physics B},
+  volume = {241},
+  number = {2},
+  pages = {333--380},
+  issn = {0550-3213},
+  doi = {10.1016/0550-3213(84)90052-X},
+  url = {https://www.sciencedirect.com/science/article/pii/055032138490052X}
+}
+
+@article{dijkgraafTopologicalGaugeTheories1990,
+  title = {Topological Gauge Theories and Group Cohomology},
+  author = {Dijkgraaf, Robbert and Witten, Edward},
+  year = 1990,
+  month = apr,
+  journal = {Communications in Mathematical Physics},
+  volume = {129},
+  number = {2},
+  pages = {393--429},
+  issn = {1432-0916},
+  doi = {10.1007/BF02096988},
+  url = {https://doi.org/10.1007/BF02096988},
+  langid = {english},
+  keywords = {Complex System,Gauge Theory,Manifold,Neural Network,Statistical Physic}
+}
+
+@misc{freedAnomaliesInvertibleField2014,
+  title = {Anomalies and {{Invertible Field Theories}}},
+  author = {Freed, Daniel S.},
+  year = 2014,
+  month = jun,
+  number = {arXiv:1404.7224},
+  eprint = {1404.7224},
+  primaryclass = {hep-th},
+  publisher = {arXiv},
+  doi = {10.48550/arXiv.1404.7224},
+  url = {http://arxiv.org/abs/1404.7224},
+  archiveprefix = {arXiv},
+  keywords = {High Energy Physics - Theory,Mathematical Physics,Mathematics - Algebraic Topology}
+}
+
+@article{freedReflectionPositivityInvertible2021,
+  title = {Reflection Positivity and Invertible Topological Phases},
+  author = {Freed, Daniel S. and Hopkins, Michael J.},
+  year = 2016,
+  month = may,
+  journal = {Geometry \& Topology},
+  volume = {25},
+  number = {3},
+  eprint = {1604.06527},
+  primaryclass = {hep-th},
+  pages = {1165--1330},
+  issn = {1364-0380, 1465-3060},
+  doi = {10.2140/gt.2021.25.1165},
+  url = {http://arxiv.org/abs/1604.06527},
+  archiveprefix = {arXiv},
+  langid = {american},
+  keywords = {Condensed Matter - Strongly Correlated Electrons,High Energy Physics - Theory,Mathematical Physics,Mathematics - Algebraic Topology,Mathematics - Mathematical Physics}
+}
+
+@article{fuchsTFTConstructionRCFT2002,
+  title = {{{TFT}} Construction of {{RCFT}} Correlators {{I}}: {{Partition}} Functions},
+  shorttitle = {{{TFT}} Construction of {{RCFT}} Correlators {{I}}},
+  author = {Fuchs, J{\"u}rgen and Runkel, Ingo and Schweigert, Christoph},
+  year = 2002,
+  month = dec,
+  journal = {Nuclear Physics B},
+  volume = {646},
+  number = {3},
+  eprint = {hep-th/0204148},
+  pages = {353--497},
+  issn = {05503213},
+  doi = {10.1016/S0550-3213(02)00744-7},
+  url = {http://arxiv.org/abs/hep-th/0204148},
+  archiveprefix = {arXiv},
+  keywords = {High Energy Physics - Theory,Mathematics - Quantum Algebra}
+}
+
+@article{gaiottoGeneralizedGlobalSymmetries2015,
+  title = {Generalized Global Symmetries},
+  author = {Gaiotto, Davide and Kapustin, Anton and Seiberg, Nathan and Willett, Brian},
+  year = 2015,
+  month = feb,
+  journal = {Journal of High Energy Physics},
+  volume = {2015},
+  number = {2},
+  pages = {172},
+  issn = {1029-8479},
+  doi = {10.1007/JHEP02(2015)172},
+  url = {https://doi.org/10.1007/JHEP02(2015)172},
+  langid = {english},
+  keywords = {'t Hooft and Polyakov loops,Anomalies in Field and String Theories,Global Symmetries,Topological States of Matter,Wilson}
+}
+
+@misc{kapustinSymmetryProtectedTopological2014,
+  title = {Symmetry {{Protected Topological Phases}}, {{Anomalies}}, and {{Cobordisms}}: {{Beyond Group Cohomology}}},
+  shorttitle = {Symmetry {{Protected Topological Phases}}, {{Anomalies}}, and {{Cobordisms}}},
+  author = {Kapustin, Anton},
+  year = 2014,
+  month = apr,
+  number = {arXiv:1403.1467},
+  eprint = {1403.1467},
+  primaryclass = {cond-mat},
+  publisher = {arXiv},
+  doi = {10.48550/arXiv.1403.1467},
+  url = {http://arxiv.org/abs/1403.1467},
+  archiveprefix = {arXiv},
+  keywords = {Condensed Matter - Strongly Correlated Electrons,High Energy Physics - Theory}
+}
+
+@misc{lurieClassificationTopologicalField2009,
+  title = {On the {{Classification}} of {{Topological Field Theories}}},
+  author = {Lurie, Jacob},
+  year = 2009,
+  month = may,
+  number = {arXiv:0905.0465},
+  eprint = {0905.0465},
+  primaryclass = {math},
+  publisher = {arXiv},
+  doi = {10.48550/arXiv.0905.0465},
+  url = {http://arxiv.org/abs/0905.0465},
+  archiveprefix = {arXiv},
+  keywords = {Mathematics - Algebraic Topology,Mathematics - Category Theory}
+}
+
+@article{mooreClassicalQuantumConformal1989,
+  title = {Classical and Quantum Conformal Field Theory},
+  author = {Moore, Gregory and Seiberg, Nathan},
+  year = 1989,
+  month = jun,
+  journal = {Communications in Mathematical Physics},
+  volume = {123},
+  number = {2},
+  pages = {177--254},
+  issn = {1432-0916},
+  doi = {10.1007/BF01238857},
+  url = {https://doi.org/10.1007/BF01238857},
+  langid = {english},
+  keywords = {Complex System,Field Theory,Neural Network,Nonlinear Dynamics,Statistical Physic}
+}
+
+@article{reshetikhinInvariants3manifoldsLink1991,
+  title = {Invariants of 3-Manifolds via Link Polynomials and Quantum Groups},
+  author = {Reshetikhin, N. and Turaev, V. G.},
+  year = 1991,
+  month = dec,
+  journal = {Inventiones mathematicae},
+  volume = {103},
+  number = {1},
+  pages = {547--597},
+  issn = {1432-1297},
+  doi = {10.1007/BF01239527},
+  url = {https://doi.org/10.1007/BF01239527},
+  langid = {english},
+  keywords = {Link Polynomial,Quantum Group}
+}
+
+@article{turaevStateSumInvariants1992,
+  title = {State Sum Invariants of 3-Manifolds and Quantum 6{\emph{j}}-Symbols},
+  author = {Turaev, V. G. and Viro, O. Y.},
+  year = 1992,
+  month = oct,
+  journal = {Topology},
+  volume = {31},
+  number = {4},
+  pages = {865--902},
+  issn = {0040-9383},
+  doi = {10.1016/0040-9383(92)90015-A},
+  url = {https://www.sciencedirect.com/science/article/pii/004093839290015A}
+}
+
+@article{wittenFermionPathIntegrals2016,
+  title = {Fermion {{Path Integrals And Topological Phases}}},
+  author = {Witten, Edward},
+  year = 2016,
+  month = jul,
+  journal = {Reviews of Modern Physics},
+  volume = {88},
+  number = {3},
+  eprint = {1508.04715},
+  primaryclass = {cond-mat},
+  pages = {035001},
+  issn = {0034-6861, 1539-0756},
+  doi = {10.1103/RevModPhys.88.035001},
+  url = {http://arxiv.org/abs/1508.04715},
+  archiveprefix = {arXiv},
+  keywords = {Condensed Matter - Mesoscale and Nanoscale Physics,Condensed Matter - Other Condensed Matter,High Energy Physics - Theory}
+}
+
+@article{wittenQuantumFieldTheory1989,
+  title = {Quantum Field Theory and the {{Jones}} Polynomial},
+  author = {Witten, Edward},
+  year = 1989,
+  month = sep,
+  journal = {Communications in Mathematical Physics},
+  volume = {121},
+  number = {3},
+  pages = {351--399},
+  issn = {1432-0916},
+  doi = {10.1007/BF01217730},
+  url = {https://doi.org/10.1007/BF01217730},
+  langid = {english},
+  keywords = {Complex System,Field Theory,Manifold,Neural Network,Statistical Physic}
+}</script>
+  <script id="initial-state" type="application/json">null</script>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <button id="toggle-sidebar" class="sidebar-toggle" type="button">Collapse tools</button>
+      </div>
+      <div id="sidebar-content" class="sidebar-content">
+        <div class="brand">
+          <h1>BibTeX Timeline Studio</h1>
+          <p>
+            A single-file GUI for turning BibTeX into browser-based timeline views with aligned years,
+            multiple parallel axes, and exportable HTML or image output.
+          </p>
+        </div>
+
+        <section class="panel">
+          <div class="panel-title">
+            <h2>1. Load BibTeX</h2>
+            <span class="badge">offline</span>
+          </div>
+          <div class="button-row">
+            <label class="file-button">Open .bib
+              <input id="file-input" type="file" accept=".bib,.txt,text/plain">
+            </label>
+            <button id="load-sample" type="button">Load sample</button>
+            <button id="apply-editor" type="button">Apply text</button>
+          </div>
+          <div id="parse-status" class="status">Preparing the sample bibliography.</div>
+          <details open>
+            <summary>Raw BibTeX editor</summary>
+            <div class="field">
+              <textarea id="bib-editor" spellcheck="false"></textarea>
+            </div>
+          </details>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title">
+            <h2>2. Outputs</h2>
+            <span class="tiny-note">Assignments are stored per output</span>
+          </div>
+          <div id="view-list" class="view-list"></div>
+          <div class="button-row">
+            <button id="add-view" type="button">New output</button>
+            <button id="duplicate-view" type="button">Duplicate</button>
+            <button id="remove-view" type="button">Delete</button>
+          </div>
+          <div class="field">
+            <label for="view-name">Current output name</label>
+            <input id="view-name" type="text" placeholder="e.g. physics / mathematics">
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title">
+            <h2>3. Axes</h2>
+            <span class="tiny-note">Add or remove parallel axes</span>
+          </div>
+          <div id="series-list" class="series-list"></div>
+          <div class="button-row">
+            <button id="add-series" type="button">Add axis</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title">
+            <h2>4. Appearance</h2>
+            <span class="tiny-note">Preview and exports keep a transparent background</span>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="font-family">Font family</label>
+              <input id="font-family" type="text" placeholder='e.g. "Georgia", serif'>
+            </div>
+            <div class="field">
+              <label for="canvas-width">Preview width (px)</label>
+              <input id="canvas-width" type="number" min="640" max="5000" step="20">
+            </div>
+            <div class="field">
+              <label for="axis-spacing">Axis spacing (px)</label>
+              <input id="axis-spacing" type="number" min="120" max="1000" step="10">
+            </div>
+            <div class="field">
+              <label for="pixels-per-year">Pixels per year</label>
+              <input id="pixels-per-year" type="number" min="4" max="60" step="1">
+            </div>
+            <div class="field">
+              <label for="author-width">Max author column width (px)</label>
+              <input id="author-width" type="number" min="80" max="420" step="10">
+            </div>
+            <div class="field">
+              <label for="label-width">Title column width (px)</label>
+              <input id="label-width" type="number" min="140" max="760" step="10">
+            </div>
+            <div class="field">
+              <label for="author-title-gap">Author/title gap (px)</label>
+              <input id="author-title-gap" type="number" min="6" max="80" step="1">
+            </div>
+            <div class="field">
+              <label for="entry-gap">Vertical label gap (px)</label>
+              <input id="entry-gap" type="number" min="2" max="60" step="1">
+            </div>
+            <div class="field">
+              <label for="title-size">Title size (px)</label>
+              <input id="title-size" type="number" min="10" max="42" step="1">
+            </div>
+            <div class="field">
+              <label for="author-size">Author size (px)</label>
+              <input id="author-size" type="number" min="9" max="30" step="1">
+            </div>
+            <div class="field">
+              <label for="title-color">Title color</label>
+              <input id="title-color" type="color">
+            </div>
+            <div class="field">
+              <label for="author-color">Author color</label>
+              <input id="author-color" type="color">
+            </div>
+            <div class="field">
+              <label for="et-al-threshold">Use `et al.` at this count</label>
+              <input id="et-al-threshold" type="number" min="2" max="8" step="1">
+            </div>
+            <div class="field">
+              <label for="connector-length">Axis to label offset (px)</label>
+              <input id="connector-length" type="number" min="10" max="120" step="1">
+            </div>
+            <div class="field">
+              <label for="export-scale">PNG scale</label>
+              <input id="export-scale" type="number" min="1" max="6" step="1">
+            </div>
+          </div>
+          <label class="toggle">
+            <input id="manual-year-range" type="checkbox">
+            Set the year range manually
+          </label>
+          <div class="field-grid">
+            <div class="field">
+              <label for="min-year">Start year</label>
+              <input id="min-year" type="number" min="0" max="3000" step="1">
+            </div>
+            <div class="field">
+              <label for="max-year">End year</label>
+              <input id="max-year" type="number" min="0" max="3000" step="1">
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title">
+            <h2>5. Entry Assignment</h2>
+            <span class="tiny-note">These controls affect the current output</span>
+          </div>
+          <input id="entry-search" class="entry-filter" type="text" placeholder="Filter by title, author, or key">
+          <div id="entry-list" class="entry-list"></div>
+        </section>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <div class="workspace-header">
+        <div>
+          <h2>Preview</h2>
+          <div id="summary" class="summary-box"></div>
+        </div>
+        <div class="button-row">
+          <button id="export-html" type="button">Export HTML</button>
+          <button id="export-svg" type="button">Export SVG</button>
+          <button id="export-png" type="button">Export PNG</button>
+          <button id="clear-storage" type="button">Reset saved state</button>
+        </div>
+      </div>
+      <div class="preview-shell">
+        <div id="timeline-stage" class="timeline-stage"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "bibtex-timeline-studio-state-v1";
+      const PALETTE = ["#0f766e", "#b45309", "#4c1d95", "#b91c1c", "#0f3c68", "#166534", "#9333ea", "#92400e"];
+      const sampleBib = document.getElementById("sample-bib").textContent.trim();
+      const initialState = safeParseJson(document.getElementById("initial-state").textContent);
+
+      const dom = {
+        appShell: document.querySelector(".app-shell"),
+        toggleSidebar: document.getElementById("toggle-sidebar"),
+        fileInput: document.getElementById("file-input"),
+        loadSample: document.getElementById("load-sample"),
+        applyEditor: document.getElementById("apply-editor"),
+        bibEditor: document.getElementById("bib-editor"),
+        parseStatus: document.getElementById("parse-status"),
+        viewList: document.getElementById("view-list"),
+        addView: document.getElementById("add-view"),
+        duplicateView: document.getElementById("duplicate-view"),
+        removeView: document.getElementById("remove-view"),
+        viewName: document.getElementById("view-name"),
+        seriesList: document.getElementById("series-list"),
+        addSeries: document.getElementById("add-series"),
+        fontFamily: document.getElementById("font-family"),
+        canvasWidth: document.getElementById("canvas-width"),
+        axisSpacing: document.getElementById("axis-spacing"),
+        pixelsPerYear: document.getElementById("pixels-per-year"),
+        authorWidth: document.getElementById("author-width"),
+        labelWidth: document.getElementById("label-width"),
+        authorTitleGap: document.getElementById("author-title-gap"),
+        entryGap: document.getElementById("entry-gap"),
+        titleSize: document.getElementById("title-size"),
+        authorSize: document.getElementById("author-size"),
+        titleColor: document.getElementById("title-color"),
+        authorColor: document.getElementById("author-color"),
+        etAlThreshold: document.getElementById("et-al-threshold"),
+        connectorLength: document.getElementById("connector-length"),
+        exportScale: document.getElementById("export-scale"),
+        manualYearRange: document.getElementById("manual-year-range"),
+        minYear: document.getElementById("min-year"),
+        maxYear: document.getElementById("max-year"),
+        entrySearch: document.getElementById("entry-search"),
+        entryList: document.getElementById("entry-list"),
+        timelineStage: document.getElementById("timeline-stage"),
+        summary: document.getElementById("summary"),
+        exportHtml: document.getElementById("export-html"),
+        exportSvg: document.getElementById("export-svg"),
+        exportPng: document.getElementById("export-png"),
+        clearStorage: document.getElementById("clear-storage")
+      };
+
+      const defaultStyle = {
+        fontFamily: '"Georgia", "Hiragino Mincho ProN", serif',
+        canvasWidth: 1580,
+        axisSpacing: 280,
+        pixelsPerYear: 18,
+        authorWidth: 156,
+        labelWidth: 600,
+        authorTitleGap: 18,
+        entryGap: 12,
+        titleSize: 13,
+        authorSize: 13,
+        titleColor: "#1b2430",
+        authorColor: "#5b6474",
+        etAlThreshold: 3,
+        connectorLength: 26,
+        exportScale: 2,
+        manualYearRange: false,
+        minYear: 1980,
+        maxYear: 2030
+      };
+
+      const defaultUi = {
+        sidebarCollapsed: false
+      };
+
+      let state = hydrateState();
+
+      bindStaticEvents();
+      setStatus(`${state.entries.length} entries are ready.`, false);
+      renderAll();
+
+      function hydrateState() {
+        const savedState = loadSavedState();
+        const bootState = initialState || savedState;
+        if (bootState) {
+          return sanitizeState(bootState);
+        }
+        const entries = parseBibTeX(sampleBib);
+        return createBaseState(sampleBib, entries);
+      }
+
+      function createBaseState(rawBib, entries) {
+        const firstView = createView("default", entries);
+        return {
+          rawBib,
+          entries,
+          activeViewId: firstView.id,
+          views: [firstView],
+          style: { ...defaultStyle },
+          ui: { ...defaultUi },
+          filters: {
+            search: ""
+          }
+        };
+      }
+
+      function createView(name, entries) {
+        const firstSeries = createSeries(0);
+        const assignments = {};
+        entries.forEach((entry) => {
+          assignments[entry.key] = {
+            included: entry.year !== null,
+            seriesId: firstSeries.id
+          };
+        });
+        return {
+          id: makeId("view"),
+          name,
+          series: [firstSeries],
+          assignments
+        };
+      }
+
+      function createSeries(index) {
+        return {
+          id: makeId("series"),
+          name: `axis-${index + 1}`,
+          color: PALETTE[index % PALETTE.length]
+        };
+      }
+
+      function sanitizeState(input) {
+        const rawBib = typeof input.rawBib === "string" && input.rawBib.trim() ? input.rawBib : sampleBib;
+        let entries;
+        try {
+          entries = parseBibTeX(rawBib);
+        } catch (error) {
+          entries = parseBibTeX(sampleBib);
+        }
+
+        const entryMap = new Map(entries.map((entry) => [entry.key, entry]));
+        const style = {
+          ...defaultStyle,
+          ...(input.style || {})
+        };
+        const filters = {
+          search: typeof input.filters?.search === "string" ? input.filters.search : ""
+        };
+        const ui = sanitizeUi(input.ui);
+
+        let views = Array.isArray(input.views) ? input.views.map((view, index) => sanitizeView(view, entries, index)) : [];
+        if (!views.length) {
+          views = [createView("default", entries)];
+        }
+
+        views.forEach((view) => {
+          Object.keys(view.assignments).forEach((key) => {
+            if (!entryMap.has(key)) {
+              delete view.assignments[key];
+            }
+          });
+          entries.forEach((entry) => {
+            if (!view.assignments[entry.key]) {
+              view.assignments[entry.key] = {
+                included: entry.year !== null,
+                seriesId: view.series[0].id
+              };
+            }
+          });
+          const validSeriesIds = new Set(view.series.map((series) => series.id));
+          Object.values(view.assignments).forEach((assignment) => {
+            if (!validSeriesIds.has(assignment.seriesId)) {
+              assignment.seriesId = view.series[0].id;
+            }
+          });
+        });
+
+        const activeViewId = views.some((view) => view.id === input.activeViewId) ? input.activeViewId : views[0].id;
+
+        return {
+          rawBib,
+          entries,
+          activeViewId,
+          views,
+          style: normalizeStyle(style),
+          ui,
+          filters
+        };
+      }
+
+      function sanitizeView(view, entries, index) {
+        const series = Array.isArray(view?.series) && view.series.length
+          ? view.series.map((item, seriesIndex) => ({
+              id: typeof item.id === "string" && item.id ? item.id : makeId("series"),
+              name: typeof item.name === "string" && item.name.trim() ? item.name.trim() : `axis-${seriesIndex + 1}`,
+              color: normalizeColor(item.color, PALETTE[seriesIndex % PALETTE.length])
+            }))
+          : [createSeries(index)];
+
+        const assignments = {};
+        const sourceAssignments = view?.assignments && typeof view.assignments === "object" ? view.assignments : {};
+        entries.forEach((entry) => {
+          const assignment = sourceAssignments[entry.key];
+          assignments[entry.key] = {
+            included: typeof assignment?.included === "boolean" ? assignment.included : entry.year !== null,
+            seriesId: typeof assignment?.seriesId === "string" ? assignment.seriesId : series[0].id
+          };
+        });
+
+        return {
+          id: typeof view?.id === "string" && view.id ? view.id : makeId("view"),
+          name: typeof view?.name === "string" && view.name.trim() ? view.name.trim() : `output-${index + 1}`,
+          series,
+          assignments
+        };
+      }
+
+      function normalizeStyle(style) {
+        return {
+          fontFamily: typeof style.fontFamily === "string" && style.fontFamily.trim() ? style.fontFamily.trim() : defaultStyle.fontFamily,
+          canvasWidth: clampInteger(style.canvasWidth, 640, 5000, defaultStyle.canvasWidth),
+          axisSpacing: clampInteger(style.axisSpacing, 120, 1000, defaultStyle.axisSpacing),
+          pixelsPerYear: clampInteger(style.pixelsPerYear, 4, 60, defaultStyle.pixelsPerYear),
+          authorWidth: clampInteger(style.authorWidth, 80, 420, defaultStyle.authorWidth),
+          labelWidth: clampInteger(style.labelWidth, 140, 760, defaultStyle.labelWidth),
+          authorTitleGap: clampInteger(style.authorTitleGap, 6, 80, defaultStyle.authorTitleGap),
+          entryGap: clampInteger(style.entryGap, 2, 60, defaultStyle.entryGap),
+          titleSize: clampInteger(style.titleSize, 10, 42, defaultStyle.titleSize),
+          authorSize: clampInteger(style.authorSize, 9, 30, defaultStyle.authorSize),
+          titleColor: normalizeColor(style.titleColor, defaultStyle.titleColor),
+          authorColor: normalizeColor(style.authorColor, defaultStyle.authorColor),
+          etAlThreshold: clampInteger(style.etAlThreshold, 2, 8, defaultStyle.etAlThreshold),
+          connectorLength: clampInteger(style.connectorLength, 10, 120, defaultStyle.connectorLength),
+          exportScale: clampInteger(style.exportScale, 1, 6, defaultStyle.exportScale),
+          manualYearRange: Boolean(style.manualYearRange),
+          minYear: clampInteger(style.minYear, 0, 3000, defaultStyle.minYear),
+          maxYear: clampInteger(style.maxYear, 0, 3000, defaultStyle.maxYear)
+        };
+      }
+
+      function sanitizeUi(ui) {
+        return {
+          sidebarCollapsed: Boolean(ui?.sidebarCollapsed)
+        };
+      }
+
+      function bindStaticEvents() {
+        dom.toggleSidebar.addEventListener("click", () => {
+          state.ui.sidebarCollapsed = !state.ui.sidebarCollapsed;
+          renderSidebar();
+          persistState();
+        });
+        dom.fileInput.addEventListener("change", handleFileLoad);
+        dom.loadSample.addEventListener("click", () => {
+          applyBibText(sampleBib, "Loaded the sample bibliography.");
+        });
+        dom.applyEditor.addEventListener("click", () => {
+          applyBibText(dom.bibEditor.value, "Updated the BibTeX source.");
+        });
+        dom.addView.addEventListener("click", () => {
+          const name = suggestViewName(state.views.length + 1);
+          const view = createView(name, state.entries);
+          state.views.push(view);
+          state.activeViewId = view.id;
+          persistAndRender();
+        });
+        dom.duplicateView.addEventListener("click", () => {
+          const activeView = getActiveView();
+          const duplicate = duplicateView(activeView);
+          state.views.push(duplicate);
+          state.activeViewId = duplicate.id;
+          persistAndRender();
+        });
+        dom.removeView.addEventListener("click", () => {
+          if (state.views.length === 1) {
+            setStatus("At least one output is required.", true);
+            return;
+          }
+          state.views = state.views.filter((view) => view.id !== state.activeViewId);
+          state.activeViewId = state.views[0].id;
+          persistAndRender();
+        });
+        dom.viewName.addEventListener("input", (event) => {
+          const activeView = getActiveView();
+          activeView.name = event.target.value || "untitled";
+          renderViews();
+          renderSummary();
+          persistState();
+        });
+        dom.addSeries.addEventListener("click", () => {
+          const activeView = getActiveView();
+          activeView.series.push(createSeries(activeView.series.length));
+          persistAndRender();
+        });
+
+        const styleBindings = [
+          ["fontFamily", "fontFamily"],
+          ["canvasWidth", "canvasWidth"],
+          ["axisSpacing", "axisSpacing"],
+          ["pixelsPerYear", "pixelsPerYear"],
+          ["authorWidth", "authorWidth"],
+          ["labelWidth", "labelWidth"],
+          ["authorTitleGap", "authorTitleGap"],
+          ["entryGap", "entryGap"],
+          ["titleSize", "titleSize"],
+          ["authorSize", "authorSize"],
+          ["titleColor", "titleColor"],
+          ["authorColor", "authorColor"],
+          ["etAlThreshold", "etAlThreshold"],
+          ["connectorLength", "connectorLength"],
+          ["exportScale", "exportScale"],
+          ["manualYearRange", "manualYearRange"],
+          ["minYear", "minYear"],
+          ["maxYear", "maxYear"]
+        ];
+
+        styleBindings.forEach(([stateKey, domKey]) => {
+          dom[domKey].addEventListener("input", () => {
+            const value = dom[domKey].type === "checkbox" ? dom[domKey].checked : dom[domKey].value;
+            state.style[stateKey] = dom[domKey].type === "checkbox" ? value : parseStyleValue(stateKey, value);
+            state.style = normalizeStyle(state.style);
+            persistAndRender();
+          });
+        });
+
+        dom.entrySearch.addEventListener("input", (event) => {
+          state.filters.search = event.target.value;
+          renderEntries();
+          persistState();
+        });
+
+        dom.viewList.addEventListener("click", (event) => {
+          const trigger = event.target.closest("[data-view-id]");
+          if (!trigger) {
+            return;
+          }
+          state.activeViewId = trigger.dataset.viewId;
+          renderAll();
+          persistState();
+        });
+
+        dom.seriesList.addEventListener("input", (event) => {
+          const row = event.target.closest("[data-series-id]");
+          if (!row) {
+            return;
+          }
+          const activeView = getActiveView();
+          const series = activeView.series.find((item) => item.id === row.dataset.seriesId);
+          if (!series) {
+            return;
+          }
+          if (event.target.dataset.role === "series-name") {
+            series.name = event.target.value || "axis";
+          } else if (event.target.dataset.role === "series-color") {
+            series.color = normalizeColor(event.target.value, series.color);
+          }
+          renderEntries();
+          renderPreview();
+          renderSummary();
+          persistState();
+        });
+
+        dom.seriesList.addEventListener("click", (event) => {
+          const button = event.target.closest("[data-action]");
+          const row = event.target.closest("[data-series-id]");
+          if (!button || !row) {
+            return;
+          }
+          const activeView = getActiveView();
+          const seriesIndex = activeView.series.findIndex((item) => item.id === row.dataset.seriesId);
+          if (seriesIndex === -1) {
+            return;
+          }
+          const action = button.dataset.action;
+          if (action === "remove-series") {
+            if (activeView.series.length === 1) {
+              setStatus("At least one axis is required.", true);
+              return;
+            }
+            const removedId = activeView.series[seriesIndex].id;
+            activeView.series.splice(seriesIndex, 1);
+            const fallbackSeriesId = activeView.series[Math.max(0, seriesIndex - 1)].id;
+            Object.values(activeView.assignments).forEach((assignment) => {
+              if (assignment.seriesId === removedId) {
+                assignment.seriesId = fallbackSeriesId;
+              }
+            });
+          } else if (action === "move-series-left" && seriesIndex > 0) {
+            swapInPlace(activeView.series, seriesIndex, seriesIndex - 1);
+          } else if (action === "move-series-right" && seriesIndex < activeView.series.length - 1) {
+            swapInPlace(activeView.series, seriesIndex, seriesIndex + 1);
+          }
+          persistAndRender();
+        });
+
+        dom.entryList.addEventListener("input", (event) => {
+          const row = event.target.closest("[data-entry-key]");
+          if (!row) {
+            return;
+          }
+          const activeView = getActiveView();
+          const assignment = activeView.assignments[row.dataset.entryKey];
+          if (!assignment) {
+            return;
+          }
+          if (event.target.dataset.role === "entry-include") {
+            assignment.included = event.target.checked;
+          } else if (event.target.dataset.role === "entry-series") {
+            assignment.seriesId = event.target.value;
+          }
+          renderPreview();
+          renderViews();
+          renderSummary();
+          persistState();
+        });
+
+        dom.exportHtml.addEventListener("click", () => {
+          const html = buildExportHtml();
+          downloadText(`${safeFileStem(getActiveView().name)}.html`, html, "text/html");
+          setStatus("Exported the current state as HTML.", false);
+        });
+
+        dom.exportSvg.addEventListener("click", () => {
+          const activeView = getActiveView();
+          const layout = buildLayout(activeView);
+          if (!layout.visibleEntries.length) {
+            setStatus("There is nothing to export in the current output.", true);
+            return;
+          }
+          downloadText(`${safeFileStem(activeView.name)}.svg`, getRenderedSvgMarkup(activeView), "image/svg+xml");
+          setStatus("Exported SVG.", false);
+        });
+
+        dom.exportPng.addEventListener("click", async () => {
+          try {
+            await exportPng();
+            setStatus("Exported PNG.", false);
+          } catch (error) {
+            setStatus(`PNG export failed: ${error.message}`, true);
+          }
+        });
+
+        dom.clearStorage.addEventListener("click", () => {
+          clearSavedState();
+          state = createBaseState(sampleBib, parseBibTeX(sampleBib));
+          setStatus("Cleared saved state and reloaded the sample bibliography.", false);
+          renderAll();
+        });
+      }
+
+      function handleFileLoad(event) {
+        const [file] = event.target.files || [];
+        if (!file) {
+          return;
+        }
+        file.text().then((text) => {
+          applyBibText(text, `Loaded "${file.name}".`);
+        }).catch(() => {
+          setStatus("Could not read the selected file.", true);
+        }).finally(() => {
+          dom.fileInput.value = "";
+        });
+      }
+
+      function applyBibText(text, message) {
+        try {
+          const entries = parseBibTeX(text);
+          if (!entries.length) {
+            throw new Error("No entries were found.");
+          }
+          const previousState = state;
+          state = sanitizeState({
+            ...previousState,
+            rawBib: text,
+            entries,
+            views: previousState.views
+          });
+          dom.bibEditor.value = state.rawBib;
+          setStatus(`${message} Parsed ${entries.length} entries.`, false);
+          persistAndRender();
+        } catch (error) {
+          dom.bibEditor.value = text;
+          setStatus(`Parsing failed: ${error.message}`, true);
+        }
+      }
+
+      function renderAll() {
+        dom.bibEditor.value = state.rawBib;
+        dom.viewName.value = getActiveView().name;
+        dom.entrySearch.value = state.filters.search;
+        syncStyleInputs();
+        renderSidebar();
+        renderViews();
+        renderSeries();
+        renderEntries();
+        renderPreview();
+        renderSummary();
+        persistState();
+      }
+
+      function renderSidebar() {
+        dom.appShell.classList.toggle("sidebar-collapsed", state.ui.sidebarCollapsed);
+        dom.toggleSidebar.textContent = state.ui.sidebarCollapsed ? "Open tools" : "Collapse tools";
+        dom.toggleSidebar.setAttribute("aria-expanded", String(!state.ui.sidebarCollapsed));
+      }
+
+      function renderViews() {
+        dom.viewList.innerHTML = "";
+        state.views.forEach((view) => {
+          const includedCount = state.entries.filter((entry) => view.assignments[entry.key]?.included).length;
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = `view-chip${view.id === state.activeViewId ? " is-active" : ""}`;
+          chip.dataset.viewId = view.id;
+          chip.innerHTML = `
+            <div>
+              <strong>${escapeHtml(view.name)}</strong>
+              <span>${includedCount} entries / ${view.series.length} axes</span>
+            </div>
+            <span class="badge">${view.id === state.activeViewId ? "active" : "view"}</span>
+          `;
+          dom.viewList.appendChild(chip);
+        });
+        dom.viewName.value = getActiveView().name;
+      }
+
+      function renderSeries() {
+        const activeView = getActiveView();
+        dom.seriesList.innerHTML = "";
+        activeView.series.forEach((series, index) => {
+          const row = document.createElement("div");
+          row.className = "series-row";
+          row.dataset.seriesId = series.id;
+          row.innerHTML = `
+            <input aria-label="axis color" data-role="series-color" type="color" value="${series.color}">
+            <input aria-label="axis name" data-role="series-name" type="text" value="${escapeAttribute(series.name)}">
+            <div class="series-actions">
+              <button class="mini-button" data-action="move-series-left" type="button" ${index === 0 ? "disabled" : ""}>←</button>
+              <button class="mini-button" data-action="move-series-right" type="button" ${index === activeView.series.length - 1 ? "disabled" : ""}>→</button>
+              <button class="mini-button" data-action="remove-series" type="button">Delete</button>
+            </div>
+          `;
+          dom.seriesList.appendChild(row);
+        });
+      }
+
+      function renderEntries() {
+        const activeView = getActiveView();
+        const search = state.filters.search.trim().toLowerCase();
+        const fragment = document.createDocumentFragment();
+        const filteredEntries = [...state.entries]
+          .sort((left, right) => {
+            const yearLeft = left.year ?? Number.POSITIVE_INFINITY;
+            const yearRight = right.year ?? Number.POSITIVE_INFINITY;
+            if (yearLeft !== yearRight) {
+              return yearLeft - yearRight;
+            }
+            return left.title.localeCompare(right.title);
+          })
+          .filter((entry) => {
+            if (!search) {
+              return true;
+            }
+            const haystack = `${entry.key} ${entry.title} ${entry.authorDisplay}`.toLowerCase();
+            return haystack.includes(search);
+          });
+
+        dom.entryList.innerHTML = "";
+        if (!filteredEntries.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = "No entries match the current filter.";
+          dom.entryList.appendChild(empty);
+          return;
+        }
+
+        filteredEntries.forEach((entry) => {
+          const assignment = activeView.assignments[entry.key];
+          const row = document.createElement("div");
+          row.className = "entry-row";
+          row.dataset.entryKey = entry.key;
+          const options = activeView.series.map((series) => {
+            const selected = assignment.seriesId === series.id ? "selected" : "";
+            return `<option value="${series.id}" ${selected}>${escapeHtml(series.name)}</option>`;
+          }).join("");
+          row.innerHTML = `
+            <input data-role="entry-include" type="checkbox" ${assignment.included ? "checked" : ""} ${entry.year === null ? "disabled" : ""}>
+            <select data-role="entry-series">${options}</select>
+            <div class="entry-year">${entry.year ?? "?"}</div>
+            <div class="entry-meta">
+              <strong>${escapeHtml(entry.authorDisplay || "Unknown author")}</strong>
+              <div class="entry-title">${escapeHtml(entry.title || entry.key)}</div>
+              <small>${entry.url ? "URL available / clickable" : "No URL"}${entry.year === null ? " / hidden because the year is missing" : ""}</small>
+            </div>
+          `;
+          fragment.appendChild(row);
+        });
+        dom.entryList.appendChild(fragment);
+      }
+
+      function renderPreview() {
+        const activeView = getActiveView();
+        const stage = dom.timelineStage;
+        stage.innerHTML = "";
+
+        const layout = buildLayout(activeView);
+        stage.style.width = `${layout.width}px`;
+        stage.style.height = `${layout.height}px`;
+        stage.style.background = "transparent";
+
+        if (!layout.visibleEntries.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = "There are no visible entries in this output. Adjust the output and entry assignments on the left.";
+          stage.appendChild(empty);
+          return;
+        }
+        stage.innerHTML = buildSvgMarkup(layout, activeView);
+        scheduleConnectorAlignment(stage);
+      }
+
+      function scheduleConnectorAlignment(stage) {
+        requestAnimationFrame(() => {
+          refineRenderedSvg(stage);
+        });
+        if (document.fonts?.ready) {
+          document.fonts.ready.then(() => {
+            if (!stage.isConnected) {
+              return;
+            }
+            requestAnimationFrame(() => {
+              refineRenderedSvg(stage);
+            });
+          }).catch(() => {
+            // Keep the preview usable even if the fonts API is unavailable.
+          });
+        }
+      }
+
+      function refineRenderedSvg(stage) {
+        const svg = stage?.querySelector("svg.timeline-svg");
+        if (!svg) {
+          return null;
+        }
+
+        const entryGroups = new Map();
+        svg.querySelectorAll(".entry-group[data-entry-key]").forEach((group) => {
+          entryGroups.set(group.getAttribute("data-entry-key"), group);
+        });
+
+        svg.querySelectorAll(".connector-line[data-entry-key]").forEach((line) => {
+          const key = line.getAttribute("data-entry-key");
+          const group = entryGroups.get(key);
+          if (!group || typeof group.getBBox !== "function") {
+            return;
+          }
+          const box = group.getBBox();
+          if (!Number.isFinite(box.x) || !Number.isFinite(box.y) || !Number.isFinite(box.height)) {
+            return;
+          }
+          line.setAttribute("x1", formatNumber(Math.max(0, box.x - 10)));
+          line.setAttribute("y1", formatNumber(box.y + box.height / 2));
+        });
+
+        return svg;
+      }
+
+      function getRenderedSvgMarkup(activeView) {
+        const refinedSvg = refineRenderedSvg(dom.timelineStage);
+        if (refinedSvg) {
+          return refinedSvg.outerHTML;
+        }
+        const layout = buildLayout(activeView);
+        return buildSvgMarkup(layout, activeView);
+      }
+
+      function renderSummary() {
+        const activeView = getActiveView();
+        const includedEntries = state.entries.filter((entry) => activeView.assignments[entry.key]?.included);
+        const withYear = includedEntries.filter((entry) => entry.year !== null);
+        const hiddenNoYear = state.entries.filter((entry) => activeView.assignments[entry.key]?.included && entry.year === null).length;
+        const axisNames = activeView.series.map((series) => series.name).join(" / ");
+        const layout = buildLayout(activeView);
+        const hiddenByRange = Math.max(0, withYear.length - layout.visibleEntries.length);
+        dom.summary.innerHTML = `
+          <strong>${escapeHtml(activeView.name)}</strong> shows ${layout.visibleEntries.length} entries.
+          Axes: ${escapeHtml(axisNames || "-")}.
+          ${hiddenNoYear ? `${hiddenNoYear} entries are excluded because the year is missing.` : "Years are aligned across all axes in 10-year steps."}
+          ${hiddenByRange ? ` ${hiddenByRange} entries are outside the selected year range.` : ""}
+        `;
+      }
+
+      function syncStyleInputs() {
+        dom.fontFamily.value = state.style.fontFamily;
+        dom.canvasWidth.value = state.style.canvasWidth;
+        dom.axisSpacing.value = state.style.axisSpacing;
+        dom.pixelsPerYear.value = state.style.pixelsPerYear;
+        dom.authorWidth.value = state.style.authorWidth;
+        dom.labelWidth.value = state.style.labelWidth;
+        dom.authorTitleGap.value = state.style.authorTitleGap;
+        dom.entryGap.value = state.style.entryGap;
+        dom.titleSize.value = state.style.titleSize;
+        dom.authorSize.value = state.style.authorSize;
+        dom.titleColor.value = state.style.titleColor;
+        dom.authorColor.value = state.style.authorColor;
+        dom.etAlThreshold.value = state.style.etAlThreshold;
+        dom.connectorLength.value = state.style.connectorLength;
+        dom.exportScale.value = state.style.exportScale;
+        dom.manualYearRange.checked = state.style.manualYearRange;
+        dom.minYear.value = state.style.minYear;
+        dom.maxYear.value = state.style.maxYear;
+      }
+
+      function buildLayout(activeView) {
+        const topPadding = 60;
+        const bottomPadding = 60;
+        const minAxisStart = 116;
+        const assignments = activeView.assignments;
+        const includedEntries = state.entries.filter((entry) => {
+          const assignment = assignments[entry.key];
+          return assignment?.included && entry.year !== null;
+        });
+
+        const rawYears = includedEntries.map((entry) => entry.year);
+        const fallbackStart = defaultStyle.minYear;
+        const fallbackEnd = defaultStyle.maxYear;
+        let startYear;
+        let endYear;
+
+        if (state.style.manualYearRange) {
+          startYear = Math.min(state.style.minYear, state.style.maxYear);
+          endYear = Math.max(state.style.minYear, state.style.maxYear);
+        } else if (rawYears.length) {
+          startYear = Math.min(...rawYears);
+          endYear = Math.max(...rawYears);
+        } else {
+          startYear = fallbackStart;
+          endYear = fallbackEnd;
+        }
+
+        const rangeStart = state.style.manualYearRange ? startYear : Math.floor(startYear / 10) * 10;
+        const rangeEnd = state.style.manualYearRange ? endYear : Math.ceil(endYear / 10) * 10;
+        const visibleEntries = includedEntries.filter((entry) => entry.year >= rangeStart && entry.year <= rangeEnd);
+        const labelStartOffset = state.style.connectorLength;
+        const authorColumnWidth = resolveAuthorColumnWidth(visibleEntries);
+        const yearColumnWidth = resolveYearColumnWidth(visibleEntries);
+        const axisStart = Math.max(minAxisStart, yearColumnWidth + 22);
+        const lastAxisX = axisStart + (activeView.series.length - 1) * state.style.axisSpacing;
+        const totalLabelWidth = authorColumnWidth + state.style.authorTitleGap + state.style.labelWidth;
+        const width = Math.max(state.style.canvasWidth, lastAxisX + labelStartOffset + totalLabelWidth + 60);
+        const minYearBandHeight = Math.max(
+          state.style.pixelsPerYear,
+          Math.ceil(state.style.authorSize * 1.5) + 6,
+          Math.ceil(state.style.titleSize * 1.45) + 6
+        );
+        const years = [];
+        const decades = [];
+        for (let year = rangeStart; year <= rangeEnd; year += 1) {
+          years.push(year);
+          if (year % 10 === 0) {
+            decades.push(year);
+          }
+        }
+
+        const metricsByKey = new Map();
+        visibleEntries.forEach((entry) => {
+          metricsByKey.set(entry.key, estimateLabelMetrics(entry, authorColumnWidth));
+        });
+
+        const entriesBySeriesYear = new Map();
+        visibleEntries.forEach((entry) => {
+          const seriesId = assignments[entry.key]?.seriesId;
+          const bucketKey = `${seriesId}::${entry.year}`;
+          if (!entriesBySeriesYear.has(bucketKey)) {
+            entriesBySeriesYear.set(bucketKey, []);
+          }
+          entriesBySeriesYear.get(bucketKey).push(entry);
+        });
+
+        entriesBySeriesYear.forEach((entries) => {
+          entries.sort((left, right) => {
+            const titleOrder = left.title.localeCompare(right.title);
+            if (titleOrder !== 0) {
+              return titleOrder;
+            }
+            return left.authorDisplay.localeCompare(right.authorDisplay);
+          });
+        });
+
+        const yearBandHeights = new Map();
+        years.forEach((year) => {
+          let maxStackHeight = 0;
+          activeView.series.forEach((series) => {
+            const bucketKey = `${series.id}::${year}`;
+            const yearEntries = entriesBySeriesYear.get(bucketKey) || [];
+            if (!yearEntries.length) {
+              return;
+            }
+            const stackHeight = yearEntries.reduce((sum, entry) => {
+              return sum + metricsByKey.get(entry.key).height;
+            }, 0) + state.style.entryGap * Math.max(0, yearEntries.length - 1);
+            maxStackHeight = Math.max(maxStackHeight, stackHeight);
+          });
+          yearBandHeights.set(year, Math.max(minYearBandHeight, maxStackHeight + 8));
+        });
+
+        const yearCenterMap = new Map();
+        let cursorY = topPadding;
+        years.forEach((year) => {
+          const bandHeight = yearBandHeights.get(year);
+          yearCenterMap.set(year, cursorY + bandHeight / 2);
+          cursorY += bandHeight;
+        });
+
+        const placements = [];
+        const markers = [];
+
+        activeView.series.forEach((series, index) => {
+          const axisX = axisStart + index * state.style.axisSpacing;
+          years.forEach((year) => {
+            const bucketKey = `${series.id}::${year}`;
+            const yearEntries = entriesBySeriesYear.get(bucketKey) || [];
+            const markerY = yearCenterMap.get(year);
+            markers.push({
+              axisX,
+              markerY,
+              year,
+              color: series.color,
+              active: yearEntries.length > 0
+            });
+            if (!yearEntries.length) {
+              return;
+            }
+
+            const stackHeight = yearEntries.reduce((sum, entry) => {
+              return sum + metricsByKey.get(entry.key).height;
+            }, 0) + state.style.entryGap * Math.max(0, yearEntries.length - 1);
+            let cardY = markerY - stackHeight / 2;
+
+            yearEntries.forEach((entry) => {
+              const metrics = metricsByKey.get(entry.key);
+              const labelStartX = axisX + labelStartOffset;
+              const authorX = labelStartX;
+              const titleX = authorX + authorColumnWidth + state.style.authorTitleGap;
+              const connectorEndX = authorX - 8;
+              const textCenterY = cardY + metrics.authorBlockHeight / 2;
+
+              placements.push({
+                entry,
+                series,
+                axisX,
+                labelStartX,
+                connectorEndX,
+                authorX,
+                titleX,
+                cardY,
+                markerY,
+                textCenterY,
+                height: metrics.height,
+                authorLines: metrics.authorLines,
+                titleLines: metrics.titleLines,
+                authorLineHeight: metrics.authorLineHeight,
+                titleLineHeight: metrics.titleLineHeight
+              });
+
+              cardY += metrics.height + state.style.entryGap;
+            });
+          });
+        });
+
+        const axisHeight = Math.max(0, cursorY - topPadding);
+        const expandedAxisHeight = Math.max(
+          axisHeight,
+          ...placements.map((placement) => placement.cardY + placement.height - topPadding)
+        );
+        const height = topPadding + bottomPadding + expandedAxisHeight;
+
+        return {
+          width,
+          height,
+          topPadding,
+          axisHeight: expandedAxisHeight,
+          axisStart,
+          years,
+          decades,
+          visibleEntries,
+          markers,
+          placements,
+          yearToY: (year) => yearCenterMap.get(year) ?? topPadding,
+          authorColumnWidth,
+          yearColumnWidth
+        };
+      }
+
+      function estimateLabelMetrics(entry, authorColumnWidth) {
+        const authorLineHeight = Math.ceil(state.style.authorSize * 1.45);
+        const titleLineHeight = Math.ceil(state.style.titleSize * 1.38);
+        const authorLines = wrapText(entry.authorDisplay, authorColumnWidth, state.style.authorSize);
+        const titleLines = wrapText(entry.title, state.style.labelWidth, state.style.titleSize);
+        const authorBlockHeight = Math.max(1, authorLines.length) * authorLineHeight;
+        const titleBlockHeight = Math.max(1, titleLines.length) * titleLineHeight;
+        const height = Math.max(
+          authorBlockHeight,
+          titleBlockHeight
+        ) + 4;
+
+        return {
+          authorLines,
+          titleLines,
+          authorLineHeight,
+          titleLineHeight,
+          authorBlockHeight,
+          titleBlockHeight,
+          height
+        };
+      }
+
+      function resolveAuthorColumnWidth(entries) {
+        if (!entries.length) {
+          return state.style.authorWidth;
+        }
+        const longestWidth = Math.max(...entries.map((entry) => estimateTextWidth(entry.authorDisplay, state.style.authorSize)));
+        return Math.min(state.style.authorWidth, Math.ceil(longestWidth));
+      }
+
+      function resolveYearColumnWidth(entries) {
+        if (!entries.length) {
+          return Math.ceil(estimateTextWidth("2024", state.style.authorSize));
+        }
+        return Math.ceil(Math.max(...entries.map((entry) => estimateTextWidth(String(entry.year), state.style.authorSize))));
+      }
+
+      function buildSvgMarkup(layout, activeView) {
+        const parts = [];
+        const fontFamily = escapeAttribute(state.style.fontFamily);
+        const width = formatNumber(layout.width);
+        const height = formatNumber(layout.height);
+
+        parts.push(`<svg class="timeline-svg" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(`${activeView.name} timeline`)}">`);
+        parts.push(`<style>
+          .axis-caption { font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+          .year-label { font-weight: 600; }
+          .marker-year-text { font-weight: 600; }
+          .author-text { font-weight: 700; }
+          .title-text { font-weight: 600; }
+          .title-link:hover text { text-decoration: underline; }
+        </style>`);
+
+        layout.decades.forEach((year) => {
+          const y = layout.yearToY(year);
+          parts.push(`<line x1="0" y1="${formatNumber(y)}" x2="${width}" y2="${formatNumber(y)}" stroke="#1d2433" stroke-opacity="0.08" stroke-width="1"/>`);
+          parts.push(`<text class="year-label" font-family="${fontFamily}" x="10" y="${formatNumber(Math.max(0, y - 18))}" font-size="16" fill="#5b6474">${year}</text>`);
+        });
+
+        activeView.series.forEach((series, index) => {
+          const axisX = layout.axisStart + index * state.style.axisSpacing;
+          const baseColor = mixHexWithWhite(series.color, 0.8);
+          parts.push(`<text class="axis-caption" font-family="${fontFamily}" x="${formatNumber(axisX)}" y="14" font-size="12" fill="#5b6474" text-anchor="middle">${escapeXml(series.name)}</text>`);
+          parts.push(`<line x1="${formatNumber(axisX)}" y1="${formatNumber(layout.topPadding)}" x2="${formatNumber(axisX)}" y2="${formatNumber(layout.topPadding + layout.axisHeight)}" stroke="${escapeXml(baseColor)}" stroke-width="2" stroke-linecap="round"/>`);
+        });
+
+        layout.markers.forEach((marker) => {
+          const fillColor = marker.active ? marker.color : mixHexWithWhite(marker.color, 0.8);
+          parts.push(`<circle cx="${formatNumber(marker.axisX)}" cy="${formatNumber(marker.markerY)}" r="4.5" fill="${escapeXml(fillColor)}"/>`);
+          if (marker.active) {
+            parts.push(renderSvgText([String(marker.year)], {
+              x: marker.axisX - 10,
+              y: marker.markerY - state.style.authorSize * 0.54,
+              lineHeight: Math.ceil(state.style.authorSize * 1.45),
+              fontSize: state.style.authorSize,
+              fontFamily,
+              fill: state.style.authorColor,
+              textAnchor: "end",
+              className: "marker-year-text"
+            }));
+          }
+        });
+
+        layout.placements.forEach((placement) => {
+          const entryKey = escapeAttribute(placement.entry.key);
+          parts.push(`<line class="connector-line" data-entry-key="${entryKey}" x1="${formatNumber(placement.connectorEndX)}" y1="${formatNumber(placement.textCenterY)}" x2="${formatNumber(placement.axisX)}" y2="${formatNumber(placement.markerY)}" stroke="${escapeXml(placement.series.color)}" stroke-opacity="0.52" stroke-width="1.2"/>`);
+          parts.push(`<g class="entry-group" data-entry-key="${entryKey}">`);
+          parts.push(renderSvgText(placement.authorLines, {
+            x: placement.authorX,
+            y: placement.cardY,
+            lineHeight: placement.authorLineHeight,
+            fontSize: state.style.authorSize,
+            fontFamily,
+            fill: state.style.authorColor,
+            textAnchor: "start",
+            className: "author-text"
+          }));
+
+          const titleMarkup = renderSvgText(placement.titleLines, {
+            x: placement.titleX,
+            y: placement.cardY,
+            lineHeight: placement.titleLineHeight,
+            fontSize: state.style.titleSize,
+            fontFamily,
+            fill: state.style.titleColor,
+            textAnchor: "start",
+            className: "title-text"
+          });
+
+          if (placement.entry.url) {
+            parts.push(`<a class="title-link" href="${escapeAttribute(placement.entry.url)}" target="_blank" rel="noopener noreferrer">${titleMarkup}</a>`);
+          } else {
+            parts.push(titleMarkup);
+          }
+          parts.push(`</g>`);
+        });
+
+        parts.push(`</svg>`);
+        return parts.join("");
+      }
+
+      function renderSvgText(lines, options) {
+        const safeLines = lines.length ? lines : [""];
+        const attrs = [
+          `class="${options.className}"`,
+          `font-family="${options.fontFamily}"`,
+          `x="${formatNumber(options.x)}"`,
+          `y="${formatNumber(options.y)}"`,
+          `font-size="${formatNumber(options.fontSize)}"`,
+          `fill="${escapeXml(options.fill)}"`,
+          `dominant-baseline="hanging"`
+        ];
+        if (options.textAnchor) {
+          attrs.push(`text-anchor="${options.textAnchor}"`);
+        }
+        const tspans = safeLines.map((line, index) => (
+          `<tspan x="${formatNumber(options.x)}" dy="${index === 0 ? "0" : formatNumber(options.lineHeight)}">${escapeXml(line || " ")}</tspan>`
+        )).join("");
+        return `<text ${attrs.join(" ")}>${tspans}</text>`;
+      }
+
+      function wrapText(text, maxWidth, fontSize) {
+        const normalized = String(text || "").trim();
+        if (!normalized) {
+          return [""];
+        }
+        const words = normalized.split(/\s+/);
+        const lines = [];
+        let current = "";
+
+        words.forEach((word) => {
+          const candidate = current ? `${current} ${word}` : word;
+          if (estimateTextWidth(candidate, fontSize) <= maxWidth) {
+            current = candidate;
+            return;
+          }
+          if (current) {
+            lines.push(current);
+            current = "";
+          }
+          if (estimateTextWidth(word, fontSize) <= maxWidth) {
+            current = word;
+            return;
+          }
+          breakLongToken(word, maxWidth, fontSize).forEach((piece, pieceIndex, array) => {
+            if (pieceIndex < array.length - 1) {
+              lines.push(piece);
+            } else {
+              current = piece;
+            }
+          });
+        });
+
+        if (current) {
+          lines.push(current);
+        }
+        return lines.length ? lines : [normalized];
+      }
+
+      function breakLongToken(token, maxWidth, fontSize) {
+        const maxChars = Math.max(3, Math.floor(maxWidth / Math.max(fontSize * 0.56, 1)));
+        const pieces = [];
+        let remaining = token;
+        while (remaining.length > maxChars) {
+          pieces.push(remaining.slice(0, maxChars));
+          remaining = remaining.slice(maxChars);
+        }
+        if (remaining) {
+          pieces.push(remaining);
+        }
+        return pieces;
+      }
+
+      function estimateTextWidth(text, fontSize) {
+        return String(text || "").length * fontSize * 0.56;
+      }
+
+      async function exportPng() {
+        const activeView = getActiveView();
+        const layout = buildLayout(activeView);
+        if (!layout.visibleEntries.length) {
+          throw new Error("There is nothing to export in the current output.");
+        }
+
+        const svgMarkup = getRenderedSvgMarkup(activeView);
+        const svgBlob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
+        const svgUrl = URL.createObjectURL(svgBlob);
+
+        try {
+          const image = await loadImage(svgUrl);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(layout.width * state.style.exportScale);
+          canvas.height = Math.round(layout.height * state.style.exportScale);
+
+          const context = canvas.getContext("2d");
+          if (!context) {
+            throw new Error("The canvas context is not available.");
+          }
+          context.scale(state.style.exportScale, state.style.exportScale);
+          context.drawImage(image, 0, 0, layout.width, layout.height);
+
+          const pngBlob = await new Promise((resolve, reject) => {
+            canvas.toBlob((blob) => {
+              if (blob) {
+                resolve(blob);
+              } else {
+                reject(new Error("The browser did not return PNG data."));
+              }
+            }, "image/png");
+          });
+
+          downloadBlob(`${safeFileStem(activeView.name)}.png`, pngBlob);
+        } finally {
+          URL.revokeObjectURL(svgUrl);
+        }
+      }
+
+      function loadImage(url) {
+        return new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = () => reject(new Error("The generated SVG could not be rendered."));
+          image.src = url;
+        });
+      }
+
+      function duplicateView(view) {
+        const seriesMap = new Map();
+        const series = view.series.map((item) => {
+          const copied = {
+            id: makeId("series"),
+            name: `${item.name}`,
+            color: item.color
+          };
+          seriesMap.set(item.id, copied.id);
+          return copied;
+        });
+        const assignments = {};
+        Object.entries(view.assignments).forEach(([key, assignment]) => {
+          assignments[key] = {
+            included: assignment.included,
+            seriesId: seriesMap.get(assignment.seriesId) || series[0].id
+          };
+        });
+        return {
+          id: makeId("view"),
+          name: `${view.name}-copy`,
+          series,
+          assignments
+        };
+      }
+
+      function parseBibTeX(text) {
+        const entries = [];
+        let index = 0;
+        while (index < text.length) {
+          const atIndex = text.indexOf("@", index);
+          if (atIndex === -1) {
+            break;
+          }
+          index = atIndex + 1;
+          while (index < text.length && /\s/.test(text[index])) {
+            index += 1;
+          }
+          const typeStart = index;
+          while (index < text.length && /[A-Za-z]/.test(text[index])) {
+            index += 1;
+          }
+          const type = text.slice(typeStart, index).trim().toLowerCase();
+          while (index < text.length && /\s/.test(text[index])) {
+            index += 1;
+          }
+          const open = text[index];
+          if (!type || (open !== "{" && open !== "(")) {
+            index += 1;
+            continue;
+          }
+          const close = open === "{" ? "}" : ")";
+          index += 1;
+          while (index < text.length && /\s/.test(text[index])) {
+            index += 1;
+          }
+          const keyStart = index;
+          while (index < text.length && text[index] !== "," && text[index] !== close) {
+            index += 1;
+          }
+          const key = text.slice(keyStart, index).trim();
+          if (text[index] !== ",") {
+            index += 1;
+            continue;
+          }
+          index += 1;
+          const bodyStart = index;
+          let depth = 1;
+          let inQuotes = false;
+          let escaped = false;
+          while (index < text.length && depth > 0) {
+            const char = text[index];
+            if (escaped) {
+              escaped = false;
+            } else if (char === "\\") {
+              escaped = true;
+            } else if (char === "\"") {
+              inQuotes = !inQuotes;
+            } else if (!inQuotes && char === open) {
+              depth += 1;
+            } else if (!inQuotes && char === close) {
+              depth -= 1;
+            }
+            index += 1;
+          }
+          if (depth !== 0) {
+            throw new Error("The entry braces are not balanced.");
+          }
+          const body = text.slice(bodyStart, index - 1);
+          const fields = parseFields(body);
+          const title = toDisplayText(fields.title || key);
+          const authorList = splitAuthors(fields.author || "");
+          const year = parseYear(fields.year || fields.date || "");
+          entries.push({
+            key,
+            type,
+            fields,
+            title,
+            authors: authorList,
+            authorDisplay: formatAuthorDisplay(authorList, defaultStyle.etAlThreshold),
+            year,
+            url: firstNonEmpty(fields.url, fields.doi ? `https://doi.org/${toDisplayText(fields.doi)}` : "")
+          });
+        }
+        return entries;
+      }
+
+      function parseFields(body) {
+        const fields = {};
+        let index = 0;
+        while (index < body.length) {
+          while (index < body.length && /[\s,]/.test(body[index])) {
+            index += 1;
+          }
+          if (index >= body.length) {
+            break;
+          }
+          const nameStart = index;
+          while (index < body.length && /[A-Za-z0-9_\-:]/.test(body[index])) {
+            index += 1;
+          }
+          const fieldName = body.slice(nameStart, index).trim().toLowerCase();
+          while (index < body.length && /\s/.test(body[index])) {
+            index += 1;
+          }
+          if (body[index] !== "=") {
+            while (index < body.length && body[index] !== ",") {
+              index += 1;
+            }
+            continue;
+          }
+          index += 1;
+          while (index < body.length && /\s/.test(body[index])) {
+            index += 1;
+          }
+          const parsedValue = parseValue(body, index);
+          fields[fieldName] = parsedValue.value.trim();
+          index = parsedValue.nextIndex;
+          while (index < body.length && body[index] !== ",") {
+            if (!/\s/.test(body[index])) {
+              break;
+            }
+            index += 1;
+          }
+          if (body[index] === ",") {
+            index += 1;
+          }
+        }
+        return fields;
+      }
+
+      function parseValue(text, startIndex) {
+        const startChar = text[startIndex];
+        if (startChar === "{") {
+          return parseBalanced(text, startIndex, "{", "}");
+        }
+        if (startChar === "\"") {
+          return parseQuoted(text, startIndex);
+        }
+        let index = startIndex;
+        while (index < text.length && text[index] !== ",") {
+          index += 1;
+        }
+        return {
+          value: text.slice(startIndex, index),
+          nextIndex: index
+        };
+      }
+
+      function parseBalanced(text, startIndex, open, close) {
+        let index = startIndex + 1;
+        let depth = 1;
+        let escaped = false;
+        while (index < text.length && depth > 0) {
+          const char = text[index];
+          if (escaped) {
+            escaped = false;
+          } else if (char === "\\") {
+            escaped = true;
+          } else if (char === open) {
+            depth += 1;
+          } else if (char === close) {
+            depth -= 1;
+          }
+          index += 1;
+        }
+        if (depth !== 0) {
+          throw new Error("A field value has an unmatched brace.");
+        }
+        return {
+          value: text.slice(startIndex + 1, index - 1),
+          nextIndex: index
+        };
+      }
+
+      function parseQuoted(text, startIndex) {
+        let index = startIndex + 1;
+        let escaped = false;
+        while (index < text.length) {
+          const char = text[index];
+          if (escaped) {
+            escaped = false;
+          } else if (char === "\\") {
+            escaped = true;
+          } else if (char === "\"") {
+            break;
+          }
+          index += 1;
+        }
+        if (index >= text.length) {
+          throw new Error("A quoted string was not closed.");
+        }
+        return {
+          value: text.slice(startIndex + 1, index),
+          nextIndex: index + 1
+        };
+      }
+
+      function splitAuthors(authorField) {
+        return authorField
+          .split(/\s+and\s+/i)
+          .map((author) => toDisplayText(author))
+          .filter(Boolean);
+      }
+
+      function formatAuthorDisplay(authors, threshold) {
+        if (!authors.length) {
+          return "Unknown author";
+        }
+        const normalized = authors.map(formatSingleAuthor);
+        if (normalized.length >= threshold) {
+          return `${normalized[0]} et al.`;
+        }
+        if (normalized.length === 2) {
+          return `${normalized[0]} & ${normalized[1]}`;
+        }
+        return normalized.join(", ");
+      }
+
+      function formatSingleAuthor(author) {
+        if (!author) {
+          return "Unknown";
+        }
+        if (author.includes(",")) {
+          return author.split(",")[0].trim();
+        }
+        const parts = author.trim().split(/\s+/);
+        return parts[parts.length - 1];
+      }
+
+      function toDisplayText(value) {
+        return String(value || "")
+          .replace(/\r\n/g, "\n")
+          .replace(/\s+/g, " ")
+          .replace(/[{}]/g, "")
+          .replace(/\\&/g, "&")
+          .replace(/\\%/g, "%")
+          .replace(/\\_/g, "_")
+          .replace(/\\textquotesingle/g, "'")
+          .replace(/\\['"`^~=.uvHckbrdtu]/g, "")
+          .replace(/\\[A-Za-z]+\s*/g, "")
+          .replace(/~/g, " ")
+          .replace(/--/g, "–")
+          .trim();
+      }
+
+      function parseYear(value) {
+        const match = String(value || "").match(/\b(\d{4})\b/);
+        return match ? Number.parseInt(match[1], 10) : null;
+      }
+
+      function parseStyleValue(key, value) {
+        if (["fontFamily", "titleColor", "authorColor"].includes(key)) {
+          return value;
+        }
+        return Number.parseInt(value, 10);
+      }
+
+      function getActiveView() {
+        return state.views.find((view) => view.id === state.activeViewId) || state.views[0];
+      }
+
+      function setStatus(message, isError) {
+        dom.parseStatus.textContent = message;
+        dom.parseStatus.classList.toggle("error", Boolean(isError));
+      }
+
+      function persistAndRender() {
+        const activeView = getActiveView();
+        state.entries = state.entries.map((entry) => ({
+          ...entry,
+          authorDisplay: formatAuthorDisplay(entry.authors, state.style.etAlThreshold)
+        }));
+        state.views.forEach((view) => {
+          if (!view.series.length) {
+            view.series = [createSeries(0)];
+          }
+          Object.values(view.assignments).forEach((assignment) => {
+            if (!view.series.some((series) => series.id === assignment.seriesId)) {
+              assignment.seriesId = view.series[0].id;
+            }
+          });
+        });
+        if (!state.views.some((view) => view.id === activeView.id)) {
+          state.activeViewId = state.views[0].id;
+        }
+        renderAll();
+      }
+
+      function persistState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(exportState()));
+        } catch (_error) {
+          // Keep the app usable even if localStorage is unavailable.
+        }
+      }
+
+      function exportState() {
+        return {
+          rawBib: state.rawBib,
+          activeViewId: state.activeViewId,
+          views: state.views,
+          style: state.style,
+          ui: state.ui,
+          filters: state.filters
+        };
+      }
+
+      function buildExportHtml() {
+        const clone = document.documentElement.cloneNode(true);
+        const stateNode = clone.querySelector("#initial-state");
+        const sampleNode = clone.querySelector("#sample-bib");
+        stateNode.textContent = safeScriptText(JSON.stringify(exportState(), null, 2));
+        sampleNode.textContent = state.rawBib;
+        return "<!DOCTYPE html>\n" + clone.outerHTML;
+      }
+
+      function downloadText(filename, text, mimeType) {
+        const blob = new Blob([text], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = filename;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function suggestViewName(number) {
+        return `output-${number}`;
+      }
+
+      function safeParseJson(text) {
+        if (!text || text === "null") {
+          return null;
+        }
+        try {
+          return JSON.parse(text);
+        } catch (_error) {
+          return null;
+        }
+      }
+
+      function loadSavedState() {
+        try {
+          return safeParseJson(localStorage.getItem(STORAGE_KEY));
+        } catch (_error) {
+          return null;
+        }
+      }
+
+      function clearSavedState() {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (_error) {
+          // Ignore storage failures so the app can continue running.
+        }
+      }
+
+      function safeScriptText(value) {
+        return String(value).replace(/</g, "\\u003c");
+      }
+
+      function clampInteger(value, min, max, fallback) {
+        const numeric = Number.parseInt(value, 10);
+        if (Number.isNaN(numeric)) {
+          return fallback;
+        }
+        return Math.min(max, Math.max(min, numeric));
+      }
+
+      function normalizeColor(value, fallback) {
+        return /^#[0-9a-f]{6}$/i.test(String(value || "")) ? value : fallback;
+      }
+
+      function makeId(prefix) {
+        return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
+      }
+
+      function formatNumber(value) {
+        return Number(value).toFixed(2).replace(/\.00$/, "");
+      }
+
+      function safeFileStem(value) {
+        const normalized = String(value || "timeline")
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9._-]+/g, "-")
+          .replace(/^-+|-+$/g, "");
+        return normalized || "timeline";
+      }
+
+      function swapInPlace(array, leftIndex, rightIndex) {
+        const temp = array[leftIndex];
+        array[leftIndex] = array[rightIndex];
+        array[rightIndex] = temp;
+      }
+
+      function firstNonEmpty(...values) {
+        return values.map((value) => String(value || "").trim()).find(Boolean) || "";
+      }
+
+      function downloadBlob(filename, blob) {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = filename;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function withAlpha(hex, alpha) {
+        const value = normalizeColor(hex, "#000000").slice(1);
+        const red = Number.parseInt(value.slice(0, 2), 16);
+        const green = Number.parseInt(value.slice(2, 4), 16);
+        const blue = Number.parseInt(value.slice(4, 6), 16);
+        return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+      }
+
+      function mixHexWithWhite(hex, ratio) {
+        const value = normalizeColor(hex, "#000000").slice(1);
+        const red = Number.parseInt(value.slice(0, 2), 16);
+        const green = Number.parseInt(value.slice(2, 4), 16);
+        const blue = Number.parseInt(value.slice(4, 6), 16);
+        const clampRatio = Math.min(1, Math.max(0, ratio));
+        const mixedRed = Math.round(red + (255 - red) * clampRatio);
+        const mixedGreen = Math.round(green + (255 - green) * clampRatio);
+        const mixedBlue = Math.round(blue + (255 - blue) * clampRatio);
+        return `#${[mixedRed, mixedGreen, mixedBlue].map((component) => component.toString(16).padStart(2, "0")).join("")}`;
+      }
+
+      function escapeHtml(text) {
+        return String(text)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function escapeAttribute(text) {
+        return escapeHtml(text).replace(/`/g, "&#96;");
+      }
+
+      function escapeXml(text) {
+        return escapeHtml(text);
+      }
+    })();
+  </script>
+</body>
+</html>
